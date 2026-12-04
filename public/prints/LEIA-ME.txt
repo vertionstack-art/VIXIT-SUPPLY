@@ -1,0 +1,3 @@
+Coloque aqui as artes finais de impressão (PNG, 300 dpi, fundo transparente).
+Sugestão de nome: <estampa>-<frente|costas>-<tinta-clara|tinta-escura>.png
+Depois aponte para elas em src/lib/catalog.ts (campo printFiles).

@@ -1,0 +1,20 @@
+{
+  "fonte": "camisadimona.com.br/produto/t-shirt-unissex-dimona-oversized (lido em 2026-12-04)",
+  "modelo": "T-shirt Unissex Dimona Oversized",
+  "material": "100% algodão, fio 20.1 penteado, 220 g, gola em ribana",
+  "tecnica": "Silk Digital HD",
+  "preco_varejo_site": 97.90,
+  "preco_dropsimples_produto": 65.90,
+  "preco_dropsimples_servico": 18.00,
+  "a_confirmar": [
+    "Se o dimona_sku_id da API é o código abaixo com um zero na frente (exemplo da doc tem 12 dígitos; estes têm 11)",
+    "Qual o custo real por peça via API (o site mostra R$ 65,90 de produto + R$ 18,00 de serviço no programa Dropsimples)"
+  ],
+  "skus": {
+    "Branco":      { "P": "10141110108", "M": "10141110109", "G": "10141110110", "GG": "10141110111", "XGG": "10141110112" },
+    "Preto":       { "P": "10141118308", "M": "10141118309", "G": "10141118310", "GG": "10141118311", "XGG": "10141118312" },
+    "Verde Musgo": { "P": "10141114908", "M": "10141114909", "G": "10141114910", "GG": "10141114911", "XGG": "10141114912" },
+    "Marrom":      { "P": "10141119408", "M": "10141119409", "G": "10141119410", "GG": "10141119411", "XGG": "10141119412" },
+    "Offwhite":    { "P": "10141119808", "M": "10141119809", "G": "10141119810", "GG": "10141119811", "XGG": "10141119812" }
+  }
+}

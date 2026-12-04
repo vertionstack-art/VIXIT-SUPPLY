@@ -40,11 +40,11 @@ Sem `DIMONA_API_KEY`, o frete aparece com valores de teste (só em desenvolvimen
 | Estampas provisórias | `src/components/prints.tsx` |
 | Desenho da camiseta | `src/components/Tee.tsx` |
 | Cores e fontes do site | `src/app/globals.css` |
-| Primeira tela (V cromado + arara 3D) | `src/components/home/Hero.tsx` |
+| Primeira tela (V cromado + arara 3D) | `src/components/home/Hero.tsx` e `src/components/three/` |
 | Integração Dimona | `src/lib/dimona.ts` |
 | Integração Mercado Pago | `src/lib/mercadopago.ts` |
 | Regras do pedido | `src/lib/order.ts` |
 
 ## Stack
 
-Next.js 16 (App Router), React 19, TypeScript, Tailwind CSS 4, Motion, Zustand e Zod. Hospedagem na Vercel.
+Next.js 16 (App Router), React 19, TypeScript, Tailwind CSS 4, three.js (React Three Fiber), Motion, Zustand e Zod. Hospedagem na Vercel.

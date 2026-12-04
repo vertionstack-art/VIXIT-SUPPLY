@@ -35,12 +35,12 @@ export function Footer() {
         </div>
       </div>
 
-      <div className="relative mt-20 select-none md:mt-28" aria-hidden="true">
-        <Logo className="mx-auto block w-[92vw] max-w-[1500px] text-bone/95" label="" />
-        <StarIcon className="absolute top-[6%] right-[5vw] h-[11vw] max-h-40 text-bone/90" />
+      <div className="mx-auto mt-16 flex max-w-[1600px] items-end justify-between gap-6 px-5 select-none md:mt-24 md:px-10" aria-hidden="true">
+        <Logo className="block w-[clamp(180px,26vw,380px)] text-bone" label="" />
+        <StarIcon className="mb-2 h-10 text-bone/80 md:h-14" />
       </div>
 
-      <div className="mx-auto mt-10 flex max-w-[1600px] flex-col gap-2 border-t border-bone/15 px-5 py-6 md:flex-row md:items-center md:justify-between md:px-10">
+      <div className="mx-auto mt-8 flex max-w-[1600px] flex-col gap-2 border-t border-bone/15 px-5 py-6 md:flex-row md:items-center md:justify-between md:px-10">
         <p className="label text-navy-ink">© {new Date().getFullYear()} VIXIT SUPPLY</p>
         <p className="label text-navy-ink">Produção sob demanda · Brasil</p>
         <p className="label text-navy-ink">Apocalipse 22:16</p>

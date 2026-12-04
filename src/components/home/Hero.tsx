@@ -2,15 +2,17 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useCallback, useEffect, useRef, useState } from "react";
+import dynamic from "next/dynamic";
+import { useCallback, useRef, useState } from "react";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
-import { PRODUCTS, PRICE_CENTS, formatBRL, type ColorId } from "@/lib/catalog";
+import { PRODUCTS, PRICE_CENTS, formatBRL } from "@/lib/catalog";
 import { ArrowRight, RotateIcon } from "../brand";
 import { ChromeV } from "../ChromeV";
 import { Tee } from "../Tee";
+import type { RingItem, RingState } from "../three/TeeRing3D";
 
 /* Cada peça do carrossel com uma cor diferente, como uma arara de drop. */
-const RING: { slug: string; color: ColorId }[] = [
+const RING: RingItem[] = [
   { slug: "estrela-da-manha", color: "preto" },
   { slug: "eis-me-aqui", color: "offwhite" },
   { slug: "nao-temas", color: "verde-musgo" },
@@ -20,100 +22,73 @@ const RING: { slug: string; color: ColorId }[] = [
 ];
 
 const STEP = 360 / RING.length;
-const AUTO_SPEED = 9; // graus por segundo
 const ease = [0.16, 1, 0.3, 1] as const;
+
+const TeeRing3D = dynamic(() => import("../three/TeeRing3D"), { ssr: false });
 
 export function Hero() {
   const router = useRouter();
-  const reduce = useReducedMotion();
-  const ringRef = useRef<HTMLDivElement>(null);
-  const itemRefs = useRef<(HTMLDivElement | null)[]>([]);
-  const angle = useRef(0);
-  const velocity = useRef(0);
-  const drag = useRef<{ x: number; last: number; t: number; moved: number } | null>(null);
-  const target = useRef<number | null>(null);
+  const reduce = useReducedMotion() ?? false;
+  const control = useRef<RingState>({ angle: 0, velocity: 0, target: null, dragging: false, moved: 0 });
   const [active, setActive] = useState(0);
+  const [ready, setReady] = useState(false);
+  const onReady = useCallback(() => setReady(true), []);
 
-  const paint = useCallback(() => {
-    const a = angle.current;
-    if (ringRef.current) ringRef.current.style.transform = `translateZ(calc(var(--r) * -1)) rotateX(-4deg) rotateY(${a}deg)`;
-    itemRefs.current.forEach((el, i) => {
-      if (!el) return;
-      const rel = ((((i * STEP + a) % 360) + 540) % 360) - 180; // -180..180, 0 = de frente
-      const facing = Math.cos((rel * Math.PI) / 180); // 1 frente, -1 fundo
-      const light = 0.55 + 0.45 * Math.max(0, facing);
-      el.style.filter = `brightness(${light.toFixed(3)}) blur(${facing < -0.2 ? ((-facing - 0.2) * 2.2).toFixed(2) : 0}px)`;
-    });
-    const idx = ((Math.round(-a / STEP) % RING.length) + RING.length) % RING.length;
-    setActive((prev) => (prev === idx ? prev : idx));
-  }, []);
-
-  useEffect(() => {
-    let raf = 0;
-    let last = performance.now();
-    const tick = (now: number) => {
-      const dt = Math.min(0.05, (now - last) / 1000);
-      last = now;
-      if (!drag.current) {
-        if (target.current !== null) {
-          const diff = target.current - angle.current;
-          angle.current += diff * Math.min(1, dt * 7);
-          if (Math.abs(diff) < 0.05) {
-            angle.current = target.current;
-            target.current = null;
-          }
-        } else if (Math.abs(velocity.current) > 0.5) {
-          angle.current += velocity.current * dt;
-          velocity.current *= Math.pow(0.04, dt);
-        } else if (!reduce) {
-          angle.current -= AUTO_SPEED * dt;
-        }
-      }
-      paint();
-      raf = requestAnimationFrame(tick);
-    };
-    raf = requestAnimationFrame(tick);
-    return () => cancelAnimationFrame(raf);
-  }, [paint, reduce]);
-
-  const onPointerDown = (e: React.PointerEvent) => {
-    (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
-    drag.current = { x: e.clientX, last: e.clientX, t: performance.now(), moved: 0 };
-    velocity.current = 0;
-    target.current = null;
-  };
-  const onPointerMove = (e: React.PointerEvent) => {
-    const d = drag.current;
-    if (!d) return;
-    const dx = e.clientX - d.last;
-    const now = performance.now();
-    angle.current += dx * 0.32;
-    velocity.current = (dx * 0.32) / Math.max(0.001, (now - d.t) / 1000);
-    d.moved += Math.abs(dx);
-    d.last = e.clientX;
-    d.t = now;
-  };
-  const onPointerUp = (e: React.PointerEvent) => {
-    const d = drag.current;
-    drag.current = null;
-    if (d && d.moved < 6) {
-      // clique: se for a peça da frente, abre; senão, traz pra frente
-      const el = (e.target as HTMLElement).closest<HTMLElement>("[data-ring-index]");
-      if (el) {
-        const i = Number(el.dataset.ringIndex);
-        if (i === active) router.push(`/produto/${RING[i].slug}?cor=${RING[i].color}`);
-        else goTo(i);
-      }
-    }
-  };
-
-  const goTo = (i: number) => {
-    const current = -angle.current / STEP;
-    let delta = i - (((Math.round(current) % RING.length) + RING.length) % RING.length);
+  const goTo = useCallback((i: number) => {
+    const st = control.current;
+    const current = -st.angle / STEP;
+    const base = Math.round(current);
+    let delta = i - (((base % RING.length) + RING.length) % RING.length);
     if (delta > RING.length / 2) delta -= RING.length;
     if (delta < -RING.length / 2) delta += RING.length;
-    target.current = -(Math.round(current) + delta) * STEP;
-    velocity.current = 0;
+    st.target = -(base + delta) * STEP;
+    st.velocity = 0;
+  }, []);
+
+  const activeRef = useRef(0);
+  const onActive = useCallback((i: number) => {
+    activeRef.current = i;
+    setActive(i);
+  }, []);
+
+  const onPick = useCallback(
+    (i: number) => {
+      if (control.current.moved > 6) return; // foi arraste, não clique
+      if (i === activeRef.current) router.push(`/produto/${RING[i].slug}?cor=${RING[i].color}`);
+      else goTo(i);
+    },
+    [router, goTo],
+  );
+
+  // arraste com inércia; ouvintes na janela para não roubar o clique da cena 3D
+  const onPointerDown = (e: React.PointerEvent) => {
+    if (e.button !== 0) return;
+    let last = e.clientX;
+    let t = performance.now();
+    const st = control.current;
+    st.dragging = true;
+    st.moved = 0;
+    st.velocity = 0;
+    st.target = null;
+    const move = (ev: PointerEvent) => {
+      const dx = ev.clientX - last;
+      const now = performance.now();
+      st.angle += dx * 0.32;
+      st.velocity = (dx * 0.32) / Math.max(0.001, (now - t) / 1000);
+      st.moved += Math.abs(dx);
+      last = ev.clientX;
+      t = now;
+    };
+    const up = () => {
+      st.dragging = false;
+      if (performance.now() - t > 90) st.velocity = 0; // soltou parado
+      window.removeEventListener("pointermove", move);
+      window.removeEventListener("pointerup", up);
+      window.removeEventListener("pointercancel", up);
+    };
+    window.addEventListener("pointermove", move);
+    window.addEventListener("pointerup", up);
+    window.addEventListener("pointercancel", up);
   };
 
   const item = RING[active];
@@ -164,47 +139,23 @@ export function Hero() {
 
       {/* arara 3D */}
       <div
-        className="relative z-10 mt-auto mb-[clamp(96px,15vh,150px)] h-[clamp(230px,40vh,430px)] w-full touch-pan-y select-none [--r:clamp(170px,26vw,400px)] [--w:clamp(150px,19vw,300px)] [perspective:1700px] md:[--r:clamp(260px,25vw,420px)]"
+        className="absolute inset-x-0 top-[13%] bottom-[clamp(96px,14vh,140px)] z-10 touch-pan-y select-none md:top-[16%]"
         onPointerDown={onPointerDown}
-        onPointerMove={onPointerMove}
-        onPointerUp={onPointerUp}
-        onPointerCancel={() => (drag.current = null)}
         style={{ cursor: "grab" }}
       >
+        {/* enquanto a cena carrega, a peça da frente parada no lugar */}
         <div
-          ref={ringRef}
-          className="absolute top-0 left-1/2 h-full w-[var(--w)] -translate-x-1/2 [transform-style:preserve-3d]"
+          aria-hidden="true"
+          className={`pointer-events-none absolute inset-0 flex items-end justify-center pb-[4%] transition-opacity duration-700 ${ready ? "opacity-0" : "opacity-100"}`}
         >
-          {RING.map((r, i) => {
-            const p = PRODUCTS.find((x) => x.slug === r.slug)!;
-            return (
-              <div
-                key={r.slug}
-                ref={(el) => {
-                  itemRefs.current[i] = el;
-                }}
-                data-ring-index={i}
-                className="absolute inset-0 [transform-style:preserve-3d] will-change-[filter]"
-                style={{ transform: `rotateY(${i * STEP}deg) translateZ(var(--r))` }}
-              >
-                <Tee
-                  color={r.color}
-                  print={p.print}
-                  side="back"
-                  className="absolute inset-0 h-full w-full drop-shadow-[0_24px_22px_rgb(14_18_32/0.28)] [backface-visibility:hidden]"
-                />
-                <Tee
-                  color={r.color}
-                  print={p.print}
-                  side="front"
-                  className="absolute inset-0 h-full w-full [transform:rotateY(180deg)] [backface-visibility:hidden]"
-                />
-              </div>
-            );
-          })}
+          <Tee
+            color={RING[0].color}
+            print={PRODUCTS[0].print}
+            side="back"
+            className="h-[62%] w-auto drop-shadow-[0_24px_22px_rgb(14_18_32/0.28)]"
+          />
         </div>
-        {/* sombra no chão */}
-        <div className="pointer-events-none absolute -bottom-8 left-1/2 h-10 w-[min(88vw,980px)] -translate-x-1/2 rounded-[50%] bg-ink/25 blur-2xl" />
+        <TeeRing3D items={RING} stateRef={control} onActive={onActive} onPick={onPick} reduce={reduce} onReady={onReady} />
       </div>
 
       {/* rodapé do pôster */}

@@ -10,7 +10,7 @@ import { PrintArt } from "./prints";
  * recortadas pela silhueta para a malha ganhar volume em qualquer cor.
  */
 
-const BODY =
+export const BODY =
   "M238 44 Q175 50 122 72 L12 218 L92 270 L114 240 L108 620 Q300 640 492 620 L486 240 L508 270 L588 218 L478 72 Q425 50 362 44 Z";
 
 const NECK_FRONT = "M238 44 C262 100, 338 100, 362 44";
@@ -22,9 +22,11 @@ type TeeProps = {
   side?: "front" | "back";
   className?: string;
   title?: string;
+  /** Sem o sombreamento pintado: usado como textura da cena 3D, onde a luz é real. */
+  flat?: boolean;
 };
 
-export function Tee({ color, print, side = "front", className, title }: TeeProps) {
+export function Tee({ color, print, side = "front", className, title, flat = false }: TeeProps) {
   const raw = useId().replace(/[^a-zA-Z0-9]/g, "");
   const uid = `t${raw}`;
   const c = COLORS[color];
@@ -76,6 +78,8 @@ export function Tee({ color, print, side = "front", className, title }: TeeProps
         {/* textura da malha */}
         <rect x="0" y="0" width="600" height="660" filter={`url(#fabric-${uid})`} opacity={c.dark ? 0.7 : 0.45} />
 
+        {!flat && (
+        <>
         {/* volume lateral e vertical */}
         <rect x="0" y="0" width="600" height="660" fill={`url(#side-${uid})`} />
         <rect x="0" y="0" width="600" height="660" fill={`url(#vert-${uid})`} />
@@ -94,6 +98,8 @@ export function Tee({ color, print, side = "front", className, title }: TeeProps
           <ellipse cx="190" cy="140" rx="40" ry="26" />
           <ellipse cx="410" cy="140" rx="40" ry="26" />
         </g>
+        </>
+        )}
 
         {/* costura do ombro caído */}
         <g fill="none" stroke="#000" strokeOpacity={shade * 0.5} strokeWidth="1.6">

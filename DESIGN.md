@@ -40,4 +40,4 @@ Cores de tecido (Dimona): Preto #17171a, Branco #f5f5f2, Offwhite #e8e0cd, Verde
 
 ## Movimento
 
-Curva padrão `cubic-bezier(0.16, 1, 0.3, 1)`. Momento assinatura: arara 3D em three.js (camisetas com volume e luz real, texturas geradas do próprio desenho SVG, sombra de contato no chão), com giro contínuo, arraste com inércia e V cromado girando. Na página de produto, a peça gira entre costas e frente arrastando. Entradas com `Reveal` (sobe 28 px e tira o desfoque), uma vez por elemento. `prefers-reduced-motion` desliga giros e marquee.
+Curva padrão `cubic-bezier(0.16, 1, 0.3, 1)`. Momento assinatura: arara 3D em three.js (camisetas modeladas no Blender com simulação de tecido, luz real, texturas geradas do próprio desenho SVG, sombra de contato no chão), com giro contínuo, arraste com inércia e V cromado girando. Na página de produto, a peça gira entre costas e frente arrastando. Entradas com `Reveal` (sobe 28 px e tira o desfoque), uma vez por elemento. `prefers-reduced-motion` desliga giros e marquee.

@@ -63,7 +63,7 @@ async function embeddedFontCss(families: Set<string>) {
   return css.join("\n");
 }
 
-export async function rasterizeSvg(svg: SVGSVGElement, width: number): Promise<HTMLCanvasElement> {
+export async function rasterizeSvg(svg: SVGSVGElement, width: number, background?: string): Promise<HTMLCanvasElement> {
   const clone = svg.cloneNode(true) as SVGSVGElement;
   const families = new Set<string>();
 
@@ -101,7 +101,13 @@ export async function rasterizeSvg(svg: SVGSVGElement, width: number): Promise<H
     const canvas = document.createElement("canvas");
     canvas.width = width;
     canvas.height = height;
-    canvas.getContext("2d")!.drawImage(img, 0, 0, width, height);
+    const ctx = canvas.getContext("2d")!;
+    // fundo na cor do tecido: a borda do molde nunca pega pixel transparente
+    if (background) {
+      ctx.fillStyle = background;
+      ctx.fillRect(0, 0, width, height);
+    }
+    ctx.drawImage(img, 0, 0, width, height);
     return canvas;
   } finally {
     URL.revokeObjectURL(url);

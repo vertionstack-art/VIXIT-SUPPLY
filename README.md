@@ -40,10 +40,22 @@ Sem `DIMONA_API_KEY`, o frete aparece com valores de teste (só em desenvolvimen
 | Estampas provisórias | `src/components/prints.tsx` |
 | Desenho da camiseta | `src/components/Tee.tsx` |
 | Cores e fontes do site | `src/app/globals.css` |
+| Modelo 3D da camiseta (Blender) | `tools/blender/build_tee.py` gera `public/models/tee.glb` |
 | Primeira tela (V cromado + arara 3D) | `src/components/home/Hero.tsx` e `src/components/three/` |
 | Integração Dimona | `src/lib/dimona.ts` |
 | Integração Mercado Pago | `src/lib/mercadopago.ts` |
 | Regras do pedido | `src/lib/order.ts` |
+
+## Modelo 3D da camiseta
+
+A camiseta da primeira tela é modelada no Blender com simulação de tecido (moldes de frente e costas costurados num manequim invisível). Para gerar de novo, com o Blender instalado:
+
+```bash
+blender --background --factory-startup --python tools/blender/build_tee.py -- public/models/tee.glb
+npx @gltf-transform/cli meshopt public/models/tee.glb public/models/tee.glb
+```
+
+As estampas não ficam no modelo: o site pinta frente e costas com o mesmo desenho das páginas.
 
 ## Stack
 

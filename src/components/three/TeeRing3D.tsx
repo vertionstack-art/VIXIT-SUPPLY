@@ -1,18 +1,17 @@
 "use client";
 
 /*
- * Arara 3D (three.js): seis camisetas de verdade em volume, iluminadas por luz real.
- * A malha de cada peça é um plano subdividido "inflado" pela silhueta da camiseta,
- * então frente e costas se encontram na borda como uma peça de tecido com enchimento.
- * As texturas saem do mesmo desenho SVG do site (estampa, gola, pespontos).
+ * Arara 3D (three.js): seis camisetas modeladas no Blender (tools/blender/build_tee.py),
+ * com moldes de frente e costas costurados e caídos num manequim por simulação de tecido.
+ * As texturas saem do mesmo desenho SVG do site (estampa, pespontos), mapeadas nos moldes.
  */
 
 import { Canvas, useFrame, useThree, type ThreeEvent } from "@react-three/fiber";
-import { ContactShadows } from "@react-three/drei";
-import { useEffect, useMemo, useRef, useState, type MutableRefObject } from "react";
+import { ContactShadows, useGLTF } from "@react-three/drei";
+import { Suspense, useEffect, useMemo, useRef, useState, type MutableRefObject } from "react";
 import * as THREE from "three";
-import { PRODUCTS, type ColorId } from "@/lib/catalog";
-import { BODY, Tee } from "../Tee";
+import { COLORS, PRODUCTS, type ColorId } from "@/lib/catalog";
+import { Tee } from "../Tee";
 import { rasterizeSvg } from "./rasterize";
 
 export type RingItem = { slug: string; color: ColorId };
@@ -29,50 +28,43 @@ export type RingControl = MutableRefObject<RingState>;
 
 const TEE_W = 1; // 600 px do desenho
 const TEE_H = (660 / 600) * TEE_W;
-const SEG_X = 90;
-const SEG_Y = 99;
-const PUFF = 0.085; // espessura máxima de cada lado
 const TEX_W = 1024;
 
-/* ---------- geometria inflada pela silhueta ---------- */
+/* ---------- modelo do Blender ---------- */
 
-function buildGeometry() {
-  // mapa de altura: silhueta desfocada = distância aproximada até a borda
-  const mw = 150;
-  const mh = 165;
-  const c = document.createElement("canvas");
-  c.width = mw;
-  c.height = mh;
-  const ctx = c.getContext("2d", { willReadFrequently: true })!;
-  const path = new Path2D(BODY);
-  ctx.setTransform(mw / 600, 0, 0, mh / 660, 0, 0);
-  ctx.filter = "blur(4px)";
-  ctx.fillStyle = "#fff";
-  ctx.fill(path);
-  ctx.filter = "none";
-  const data = ctx.getImageData(0, 0, mw, mh).data;
-  const sample = (u: number, v: number) => {
-    const x = Math.min(mw - 1, Math.max(0, Math.round(u * (mw - 1))));
-    const y = Math.min(mh - 1, Math.max(0, Math.round(v * (mh - 1))));
-    return data[(y * mw + x) * 4 + 3] / 255;
-  };
+const MODEL_URL = "/models/tee.glb";
+useGLTF.preload(MODEL_URL);
 
-  const geo = new THREE.PlaneGeometry(TEE_W, TEE_H, SEG_X, SEG_Y);
-  const pos = geo.attributes.position;
-  const uv = geo.attributes.uv;
-  for (let i = 0; i < pos.count; i++) {
-    const u = uv.getX(i);
-    const v = 1 - uv.getY(i);
-    const m = sample(u, v);
-    // perfil arredondado: sobe rápido na borda e achata no meio
-    const puff = Math.sqrt(Math.max(0, m)) * PUFF;
-    // leve curvatura do corpo, como se estivesse vestida num cabide
-    const x = pos.getX(i);
-    const drape = -0.06 * x * x;
-    pos.setZ(i, puff + drape * Math.min(1, m * 1.5));
-  }
-  geo.computeVertexNormals();
-  return geo;
+type TeeGeo = {
+  front: THREE.BufferGeometry;
+  back: THREE.BufferGeometry;
+  /* o arquivo comprimido guarda escala e posição no nó, não nos vértices */
+  position: THREE.Vector3;
+  quaternion: THREE.Quaternion;
+  scale: THREE.Vector3;
+};
+
+function useTeeGeometry(): TeeGeo {
+  const { scene } = useGLTF(MODEL_URL);
+  return useMemo(() => {
+    const out: Partial<TeeGeo> = {};
+    scene.updateMatrixWorld(true);
+    scene.traverse((o) => {
+      const m = o as THREE.Mesh;
+      if (!m.isMesh) return;
+      const name = (Array.isArray(m.material) ? m.material[0] : m.material).name;
+      if (!out.position) {
+        out.position = new THREE.Vector3();
+        out.quaternion = new THREE.Quaternion();
+        out.scale = new THREE.Vector3();
+        m.matrixWorld.decompose(out.position, out.quaternion, out.scale);
+      }
+      if (name.includes("front")) out.front = m.geometry;
+      else if (name.includes("back")) out.back = m.geometry;
+    });
+    if (!out.front || !out.back) throw new Error("tee.glb sem os moldes VX_front/VX_back");
+    return out as TeeGeo;
+  }, [scene]);
 }
 
 /* ---------- texturas a partir do SVG ---------- */
@@ -93,10 +85,12 @@ function useTeeTextures(items: RingItem[], holder: MutableRefObject<HTMLDivEleme
       for (let i = 0; i < items.length; i++) {
         const svgs = root.querySelectorAll<SVGSVGElement>(`[data-tex="${i}"] > svg`);
         const [frontSvg, backSvg] = [svgs[0], svgs[1]];
-        const [f, b] = await Promise.all([rasterizeSvg(frontSvg, TEX_W), rasterizeSvg(backSvg, TEX_W)]);
+        const bg = COLORS[items[i].color].fabric;
+        const [f, b] = await Promise.all([rasterizeSvg(frontSvg, TEX_W, bg), rasterizeSvg(backSvg, TEX_W, bg)]);
         const toTex = (cv: HTMLCanvasElement) => {
           const t = new THREE.CanvasTexture(cv);
           t.colorSpace = THREE.SRGBColorSpace;
+          t.flipY = false; // UV do glTF já vem com a origem no topo
           t.anisotropy = 8;
           made.push(t);
           return t;
@@ -116,51 +110,50 @@ function useTeeTextures(items: RingItem[], holder: MutableRefObject<HTMLDivEleme
 
 /* ---------- uma camiseta ---------- */
 
+function fabricMaterial(map: THREE.Texture, dark: boolean) {
+  return new THREE.MeshPhysicalMaterial({
+    map,
+    // tecido escuro absorve mais luz: escurece a cor base para o preto não virar cinza
+    color: new THREE.Color().setScalar(dark ? 0.62 : 1),
+    roughness: 0.92,
+    sheen: dark ? 0.08 : 0.2,
+    sheenRoughness: 0.8,
+    sheenColor: new THREE.Color("#ffffff"),
+  });
+}
+
 function TeeMesh({
-  geometry,
+  geo,
   tex,
+  color,
   index,
   onPick,
   sway,
 }: {
-  geometry: THREE.BufferGeometry;
+  geo: TeeGeo;
   tex: TexPair;
+  color: ColorId;
   index: number;
   onPick: (i: number) => void;
   sway: boolean;
 }) {
   const ref = useRef<THREE.Group>(null);
-  const matOut = useMemo(
-    () =>
-      new THREE.MeshPhysicalMaterial({
-        map: tex.back,
-        roughness: 0.88,
-        sheen: 0.22,
-        sheenRoughness: 0.75,
-        sheenColor: new THREE.Color("#ffffff"),
-        alphaTest: 0.5,
-        transparent: false,
-      }),
-    [tex.back],
-  );
-  const matIn = useMemo(
-    () =>
-      new THREE.MeshPhysicalMaterial({
-        map: tex.front,
-        roughness: 0.88,
-        sheen: 0.22,
-        sheenRoughness: 0.75,
-        sheenColor: new THREE.Color("#ffffff"),
-        alphaTest: 0.5,
-      }),
-    [tex.front],
-  );
+  const c = COLORS[color];
+  const mats = useMemo(() => {
+    const inside = new THREE.MeshStandardMaterial({
+      color: new THREE.Color(c.fabric).multiplyScalar(c.dark ? 0.5 : 0.62),
+      roughness: 1,
+      side: THREE.BackSide,
+    });
+    return { front: fabricMaterial(tex.front, c.dark), back: fabricMaterial(tex.back, c.dark), inside };
+  }, [tex.front, tex.back, c.fabric, c.dark]);
   useEffect(
     () => () => {
-      matOut.dispose();
-      matIn.dispose();
+      mats.front.dispose();
+      mats.back.dispose();
+      mats.inside.dispose();
     },
-    [matOut, matIn],
+    [mats],
   );
 
   useFrame(({ clock }) => {
@@ -191,10 +184,16 @@ function TeeMesh({
       }}
       onPointerOut={() => setHover(false)}
     >
-      {/* lado de fora do anel: costas da camiseta, onde fica a estampa grande */}
-      <mesh geometry={geometry} material={matOut} castShadow />
-      {/* lado de dentro: frente, com a marca no peito */}
-      <mesh geometry={geometry} material={matIn} rotation={[0, Math.PI, 0]} castShadow />
+      {/* virada de costas para fora do anel: a estampa grande fica à vista */}
+      <group rotation={[0, Math.PI, 0]}>
+        <group position={geo.position} quaternion={geo.quaternion} scale={geo.scale}>
+        <mesh geometry={geo.front} material={mats.front} castShadow receiveShadow />
+        <mesh geometry={geo.back} material={mats.back} castShadow receiveShadow />
+        {/* avesso da malha, visto pela gola e pela barra */}
+        <mesh geometry={geo.front} material={mats.inside} />
+        <mesh geometry={geo.back} material={mats.inside} />
+        </group>
+      </group>
     </group>
   );
 }
@@ -220,8 +219,7 @@ function Ring({
   reduce: boolean;
 }) {
   const group = useRef<THREE.Group>(null);
-  const geometry = useMemo(() => buildGeometry(), []);
-  useEffect(() => () => geometry.dispose(), [geometry]);
+  const geo = useTeeGeometry();
   const { size, camera } = useThree();
   const step = 360 / items.length;
   const radius = 1.32;
@@ -269,7 +267,7 @@ function Ring({
         const a = i * step * DEG;
         return (
           <group key={it.slug} position={[Math.sin(a) * radius, 0, Math.cos(a) * radius]} rotation={[0, a, 0]}>
-            <TeeMesh geometry={geometry} tex={textures[i]} index={i} onPick={onPick} sway={!reduce} />
+            <TeeMesh geo={geo} tex={textures[i]} color={it.color} index={i} onPick={onPick} sway={!reduce} />
           </group>
         );
       })}
@@ -340,10 +338,12 @@ export default function TeeRing3D({
         >
           <fog attach="fog" args={["#e6e5e0", 4.6, 9.5]} />
           <hemisphereLight args={["#ffffff", "#b9b6ad", 1.05]} />
-          <directionalLight position={[2.4, 3.2, 3.6]} intensity={1.7} castShadow shadow-mapSize={[1024, 1024]} />
+          <directionalLight position={[2.4, 3.2, 3.6]} intensity={1.7} castShadow shadow-mapSize={[2048, 2048]} shadow-bias={-0.0004} shadow-normalBias={0.02} />
           <directionalLight position={[-3, 1.4, -2.5]} intensity={0.9} color="#c9d2e8" />
           <directionalLight position={[0, -1, 3]} intensity={0.35} />
+          <Suspense fallback={null}>
           <Ring items={items} textures={textures} stateRef={stateRef} onActive={onActive} onPick={onPick} reduce={reduce} />
+          </Suspense>
           <ContactShadows position={[0, -TEE_H / 2 - 0.08, 0]} opacity={0.42} scale={5} blur={2.6} far={1.6} resolution={512} color="#0e1220" />
         </Canvas>
       )}

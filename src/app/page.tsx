@@ -3,7 +3,7 @@ import { PRODUCTS } from "@/lib/catalog";
 import { ArrowRight } from "@/components/brand";
 import { ProductCard } from "@/components/ProductCard";
 import { Reveal } from "@/components/Reveal";
-import { Hero } from "@/components/home/Hero";
+import { RunwayHero } from "@/components/home/RunwayHero";
 import { Marquee } from "@/components/home/Marquee";
 import { Manifesto } from "@/components/home/Manifesto";
 import { PieceSpec } from "@/components/home/PieceSpec";
@@ -13,7 +13,7 @@ import { Faq } from "@/components/home/Faq";
 export default function Home() {
   return (
     <>
-      <Hero />
+      <RunwayHero />
       <Marquee />
 
       <section id="drop" className="scroll-mt-[var(--header-h)] bg-studio" aria-labelledby="drop-titulo">

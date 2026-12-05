@@ -40,23 +40,32 @@ Sem `DIMONA_API_KEY`, o frete aparece com valores de teste (só em desenvolvimen
 | Estampas provisórias | `src/components/prints.tsx` |
 | Desenho da camiseta | `src/components/Tee.tsx` |
 | Cores e fontes do site | `src/app/globals.css` |
-| Modelo 3D da camiseta (Blender) | `tools/blender/build_tee.py` gera `public/models/tee.glb` |
-| Primeira tela (V cromado + arara 3D) | `src/components/home/Hero.tsx` e `src/components/three/` |
+| Fotos das camisetas (Blender) | `tools/blender/` gera `public/tees/` |
+| Primeira tela (arara + "Nesta peça") | `src/components/home/RunwayHero.tsx` e `runway.css` |
 | Integração Dimona | `src/lib/dimona.ts` |
 | Integração Mercado Pago | `src/lib/mercadopago.ts` |
 | Regras do pedido | `src/lib/order.ts` |
 
-## Modelo 3D da camiseta
+## Fotos das camisetas
 
-A camiseta da primeira tela é modelada no Blender com simulação de tecido (moldes de frente e costas costurados num manequim invisível). Para gerar de novo, com o Blender instalado:
+As camisetas da primeira tela são renders do Blender: a peça é modelada com simulação de tecido (moldes de frente e costas costurados num manequim invisível) e fotografada em cada estampa e cor, de frente e de costas, com fundo transparente. As estampas vêm do mesmo desenho das páginas. Para gerar de novo, com o Blender instalado e o site rodando (`npm run dev`):
 
 ```bash
-blender --background --factory-startup --python tools/blender/build_tee.py -- public/models/tee.glb
-npx @gltf-transform/cli meshopt public/models/tee.glb public/models/tee.glb
+# 1. modelo cru
+blender --background --factory-startup --python tools/blender/build_tee.py -- tmp/tee.glb
+# 2. texturas: desenha cada estampa em cada cor (página /dev-tex, só em desenvolvimento)
+npx esbuild tools/textures/rasterize.ts --format=esm --outfile=tmp/ras.js
+node tools/textures/export.mjs tmp/tex tmp/ras.js
+# 3. fotos (PNG) e conversão para WebP em public/tees e public/tees/sm
+blender --background --factory-startup --python tools/blender/render_tees.py -- tmp/tee.glb tmp/tex tmp/renders
+for f in tmp/renders/*.png; do b=$(basename "$f" .png)
+  ffmpeg -y -i "$f" -c:v libwebp -pix_fmt yuva420p -quality 82 "public/tees/$b.webp"
+  ffmpeg -y -i "$f" -vf scale=-1:240 -c:v libwebp -pix_fmt yuva420p -quality 80 "public/tees/sm/$b.webp"
+done
 ```
 
-As estampas não ficam no modelo: o site pinta frente e costas com o mesmo desenho das páginas.
+Peça nova ou cor nova no catálogo: rode os passos 2 e 3 (o 1 só quando o molde mudar).
 
 ## Stack
 
-Next.js 16 (App Router), React 19, TypeScript, Tailwind CSS 4, three.js (React Three Fiber), Motion, Zustand e Zod. Hospedagem na Vercel.
+Next.js 16 (App Router), React 19, TypeScript, Tailwind CSS 4, Motion, Zustand e Zod. Fotos das peças feitas no Blender. Hospedagem na Vercel.

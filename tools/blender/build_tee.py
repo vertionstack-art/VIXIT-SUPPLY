@@ -25,9 +25,12 @@ PREVIEW = argv[1] if len(argv) > 1 else None
 
 # ---------------------------------------------------------------- silhueta
 
+# Mesma gola, ombro e barra do desenho do site; as mangas do molde são mais
+# longas e largas (cava mais funda) que as do desenho 2D. O que passa da área
+# 600 x 660 pega a cor do tecido na borda da textura.
 BODY = (
-    "M238 44 Q175 50 122 72 L12 218 L92 270 L114 240 L108 620 Q300 640 492 620 "
-    "L486 240 L508 270 L588 218 L478 72 Q425 50 362 44 Z"
+    "M238 44 Q175 50 122 72 L-10 272 L90 338 L118 290 L108 620 Q300 640 492 620 "
+    "L482 290 L510 338 L610 272 L478 72 Q425 50 362 44 Z"
 )
 SVG_W, SVG_H = 600.0, 660.0
 SCALE = 1.0 / SVG_W  # 600 px = 1 m de ponta a ponta das mangas
@@ -107,9 +110,9 @@ def is_open(x, y):
         return True
     if y > 598:  # barra
         return True
-    if seg_dist((x, y), (12, 218), (92, 270)) < 7:  # punho esquerdo
+    if seg_dist((x, y), (-10, 272), (90, 338)) < 7:  # punho esquerdo
         return True
-    if seg_dist((x, y), (508, 270), (588, 218)) < 7:  # punho direito
+    if seg_dist((x, y), (510, 338), (610, 272)) < 7:  # punho direito
         return True
     return False
 
@@ -126,19 +129,20 @@ scene = bpy.context.scene
 # ---------------------------------------------------------------- moldes
 
 STEP = 7.5  # px por célula (~1,25 cm)
-nx = int(SVG_W / STEP) + 1
+X0 = -30.0  # as mangas passam um pouco da área do desenho
+nx = int((SVG_W - 2 * X0) / STEP) + 1
 ny = int(SVG_H / STEP) + 1
 
 grid_pts = {}
 for j in range(ny):
     for i in range(nx):
-        grid_pts[(i, j)] = (i * STEP, j * STEP)
+        grid_pts[(i, j)] = (X0 + i * STEP, j * STEP)
 
 # células dentro da silhueta (centro dentro)
 cells = []
 for j in range(ny - 1):
     for i in range(nx - 1):
-        cx, cy = (i + 0.5) * STEP, (j + 0.5) * STEP
+        cx, cy = X0 + (i + 0.5) * STEP, (j + 0.5) * STEP
         if inside(cx, cy):
             cells.append((i, j))
 
@@ -293,15 +297,15 @@ def capsule_arm(name, start, end, radius):
 # braços dentro das mangas (seguem o eixo da manga do desenho)
 def sleeve_axis(side):
     sx = 1 if side > 0 else -1
-    a = to_world(300 + sx * (300 - 150), 135)  # perto do ombro
-    b = to_world(300 + sx * (300 - 62), 232)  # perto do punho
+    a = to_world(300 + sx * (300 - 150), 150)  # perto do ombro
+    b = to_world(300 + sx * (300 - 52), 290)  # perto do punho
     return (a[0], 0, a[1]), (b[0] * 0.98, 0, b[1])
 
 
 arms = []
 for side in (-1, 1):
     a, b = sleeve_axis(side)
-    arms.append(capsule_arm(f"Arm{side}", a, b, 0.052))
+    arms.append(capsule_arm(f"Arm{side}", a, b, 0.055))
     # ombro arredondado ligando o torso ao braço
     bpy.ops.mesh.primitive_uv_sphere_add(radius=0.07, location=(side * 0.2, 0, top - 0.06))
     arms.append(bpy.context.active_object)

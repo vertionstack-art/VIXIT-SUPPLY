@@ -74,7 +74,7 @@ export function Tee({ color, print, side = "front", className, title, flat = fal
 
       <path d={BODY} fill={c.fabric} />
 
-      <g clipPath={`url(#clip-${uid})`}>
+      <g clipPath={flat ? undefined : `url(#clip-${uid})`}>
         {/* textura da malha */}
         <rect x="0" y="0" width="600" height="660" filter={`url(#fabric-${uid})`} opacity={c.dark ? 0.7 : 0.45} />
 
@@ -103,14 +103,15 @@ export function Tee({ color, print, side = "front", className, title, flat = fal
 
         {/* costura do ombro caído */}
         <g fill="none" stroke="#000" strokeOpacity={shade * 0.5} strokeWidth="1.6">
-          <path d="M128 76 Q110 160 116 238" />
-          <path d="M472 76 Q490 160 484 238" />
+          {/* no 3D (flat) a cava do molde é mais funda */}
+          <path d={flat ? "M128 76 Q110 180 118 290" : "M128 76 Q110 160 116 238"} />
+          <path d={flat ? "M472 76 Q490 180 482 290" : "M472 76 Q490 160 484 238"} />
         </g>
         {/* pespontos de barra e manga */}
         <g fill="none" stroke="#000" strokeOpacity={shade * 0.5} strokeWidth="1.2" strokeDasharray="5 4">
           <path d="M110 604 Q300 624 490 604" />
-          <path d="M22 226 L98 274" />
-          <path d="M578 226 L502 274" />
+          {!flat && <path d="M22 226 L98 274" />}
+          {!flat && <path d="M578 226 L502 274" />}
         </g>
 
         {print && <PrintArt id={print} side={side} ink={c.ink} uid={uid} />}
